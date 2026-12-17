@@ -160,7 +160,7 @@
     // Login redirect
     loginBtn.addEventListener('click', () => {
       const redirectUri = encodeURIComponent(window.location.href.split('#')[0]);
-      const authUrl = `https://oauth.vk.com/authorize?client_id=${VK_APP_ID}&display=page&redirect_uri=${redirectUri}&scope=friends,wall,offline&response_type=token&v=5.131`;
+      const authUrl = `https://oauth.vk.com/authorize?client_id=${VK_APP_ID}&display=page&redirect_uri=${redirectUri}&response_type=token&v=5.131`;
       window.location.href = authUrl;
     });
 
