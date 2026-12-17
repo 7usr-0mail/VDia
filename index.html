@@ -4,13 +4,10 @@
   <meta charset="UTF-8" />
   <title>VDia</title>
 
-  <!-- Prevents zooming and ensures full-screen mobile fitting -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
-
-  <!-- Link the manifest -->
   <link rel="manifest" href="manifest.json" />
 
-  <!-- Apple iOS specific tags -->
+  <!-- iOS Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="VDia" />
@@ -20,14 +17,13 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-      background-color: #f2f2f7;
+      background-color: #edeef0;
       color: #000;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      /* Handles iPhone notch & Dynamic Island spacing */
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       box-sizing: border-box;
     }
@@ -36,14 +32,23 @@
       background: white;
       padding: 24px;
       border-radius: 16px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
       text-align: center;
       width: 85%;
       max-width: 340px;
     }
 
+    .avatar {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      margin: 10px auto;
+      display: none;
+      object-fit: cover;
+    }
+
     button {
-      background-color: #007aff;
+      background-color: #0077ff;
       color: white;
       border: none;
       padding: 12px 20px;
@@ -58,30 +63,121 @@
     button:active {
       background-color: #0056b3;
     }
+
+    .logout-btn {
+      background-color: #e5ebf1;
+      color: #55677d;
+      margin-top: 10px;
+      display: none;
+    }
   </style>
 </head>
 <body>
 
   <div class="card">
-    <h2>VDia</h2>
-    <p>Welcome to VDia</p>
-    <button id="actionBtn">Tap Me</button>
+    <h2 id="title">VDia</h2>
+    <img id="avatar" class="avatar" src="" alt="Profile Photo" />
+    <p id="statusText">Not connected to VK</p>
+
+    <button id="loginBtn">Connect to VK</button>
+    <button id="logoutBtn" class="logout-btn">Log Out</button>
   </div>
 
   <script>
-    // 1. Basic button interaction
-    let count = 0;
-    const button = document.getElementById('actionBtn');
-    button.addEventListener('click', () => {
-      count++;
-      button.textContent = `Tapped: ${count}`;
+    // Your VK App ID
+    const VK_APP_ID = '54973638'; 
+
+    const title = document.getElementById('title');
+    const statusText = document.getElementById('statusText');
+    const avatar = document.getElementById('avatar');
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    // JSONP Helper for VK API
+    function callVkApi(method, params, callback) {
+      const callbackName = 'vk_callback_' + Math.round(100000 * Math.random());
+      window[callbackName] = function(data) {
+        delete window[callbackName];
+        document.body.removeChild(script);
+        callback(data);
+      };
+
+      params.v = '5.131';
+      params.callback = callbackName;
+
+      const query = Object.keys(params)
+        .map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
+        .join('&');
+
+      const script = document.createElement('script');
+      script.src = `https://api.vk.com/method/${method}?${query}`;
+      document.body.appendChild(script);
+    }
+
+    // Check if returning from VK login
+    function checkUrlForToken() {
+      if (window.location.hash.includes('access_token')) {
+        const hashParams = new URLSearchParams(window.location.hash.substring(1));
+        const token = hashParams.get('access_token');
+        const userId = hashParams.get('user_id');
+
+        if (token) {
+          localStorage.setItem('vk_token', token);
+          localStorage.setItem('vk_user_id', userId);
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      }
+    }
+
+    // Fetch profile data
+    function loadUserData() {
+      const token = localStorage.getItem('vk_token');
+      if (!token) return;
+
+      statusText.textContent = 'Loading profile...';
+      loginBtn.style.display = 'none';
+
+      callVkApi('users.get', {
+        access_token: token,
+        fields: 'photo_200,status'
+      }, function(response) {
+        if (response.error) {
+          statusText.textContent = 'Session expired. Please log in again.';
+          localStorage.removeItem('vk_token');
+          loginBtn.style.display = 'block';
+          return;
+        }
+
+        const user = response.response[0];
+        title.textContent = `${user.first_name} ${user.last_name}`;
+        statusText.textContent = user.status || 'Connected to VK!';
+        avatar.src = user.photo_200;
+        avatar.style.display = 'block';
+        logoutBtn.style.display = 'block';
+      });
+    }
+
+    // Login redirect
+    loginBtn.addEventListener('click', () => {
+      const redirectUri = encodeURIComponent(window.location.href.split('#')[0]);
+      const authUrl = `https://oauth.vk.com/authorize?client_id=${VK_APP_ID}&display=page&redirect_uri=${redirectUri}&scope=friends,wall,offline&response_type=token&v=5.131`;
+      window.location.href = authUrl;
     });
 
-    // 2. Register the Service Worker (offline mode)
+    // Logout
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem('vk_token');
+      localStorage.removeItem('vk_user_id');
+      window.location.reload();
+    });
+
+    // Initialize
+    checkUrlForToken();
+    loadUserData();
+
+    // Register offline Service Worker
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js')
-        .then(() => console.log('VDia Service Worker Registered'))
-        .catch((err) => console.log('Service Worker Failed:', err));
+      navigator.serviceWorker.register('./sw.js');
     }
   </script>
 </body>
