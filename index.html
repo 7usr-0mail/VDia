@@ -7,11 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <link rel="manifest" href="manifest.json" />
 
-  <!-- iOS Meta Tags -->
+  <!-- iOS PWA Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="VDia" />
   <link rel="apple-touch-icon" href="icon.png" />
+
+  <!-- Official VK ID SDK -->
+  <script src="https://unpkg.com/@vkid/sdk@<3.0.0/dist-sdk/umd/index.js"></script>
 
   <style>
     body {
@@ -47,27 +50,23 @@
       object-fit: cover;
     }
 
-    button {
-      background-color: #0077ff;
-      color: white;
-      border: none;
-      padding: 12px 20px;
-      font-size: 16px;
-      font-weight: 600;
-      border-radius: 10px;
-      cursor: pointer;
+    #vkContainer {
       margin-top: 15px;
-      width: 100%;
-    }
-
-    button:active {
-      background-color: #0056b3;
+      display: flex;
+      justify-content: center;
     }
 
     .logout-btn {
       background-color: #e5ebf1;
       color: #55677d;
-      margin-top: 10px;
+      margin-top: 15px;
+      border: none;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
       display: none;
     }
   </style>
@@ -77,105 +76,89 @@
   <div class="card">
     <h2 id="title">VDia</h2>
     <img id="avatar" class="avatar" src="" alt="Profile Photo" />
-    <p id="statusText">Not connected to VK</p>
+    <p id="statusText">Sign in with VK ID</p>
 
-    <button id="loginBtn">Connect to VK</button>
+    <!-- Official VK ID OneTap Button -->
+    <div id="vkContainer"></div>
+
     <button id="logoutBtn" class="logout-btn">Log Out</button>
   </div>
 
   <script>
-    // Your VK App ID
-    const VK_APP_ID = '54973638'; 
-
     const title = document.getElementById('title');
     const statusText = document.getElementById('statusText');
     const avatar = document.getElementById('avatar');
-    const loginBtn = document.getElementById('loginBtn');
+    const vkContainer = document.getElementById('vkContainer');
     const logoutBtn = document.getElementById('logoutBtn');
 
-    // JSONP Helper for VK API
-    function callVkApi(method, params, callback) {
-      const callbackName = 'vk_callback_' + Math.round(100000 * Math.random());
-      window[callbackName] = function(data) {
-        delete window[callbackName];
-        document.body.removeChild(script);
-        callback(data);
-      };
+    // 1. Check if user is already logged in
+    const savedUser = localStorage.getItem('vdia_user');
+    if (savedUser) {
+      showProfile(JSON.parse(savedUser));
+    } else if ('VKIDSDK' in window) {
+      // 2. Initialize VK ID with your new app
+      const VKID = window.VKIDSDK;
 
-      params.v = '5.131';
-      params.callback = callbackName;
+      VKID.Config.init({
+        app: 54980647,
+        redirectUrl: 'https://7usr-0mail-vdia-v2.vercel.app/',
+        responseMode: VKID.ConfigResponseMode.Callback,
+        source: VKID.ConfigSource.LOWCODE,
+        scope: '',
+      });
 
-      const query = Object.keys(params)
-        .map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
-        .join('&');
+      const oneTap = new VKID.OneTap();
 
-      const script = document.createElement('script');
-      script.src = `https://api.vk.com/method/${method}?${query}`;
-      document.body.appendChild(script);
-    }
+      // 3. Render the official button
+      oneTap.render({
+        container: vkContainer,
+        showAlternativeLogin: true
+      })
+      .on(VKID.WidgetEvents.ERROR, (err) => {
+        console.error('VK Error:', err);
+        statusText.textContent = 'Connection error. Please try again.';
+      })
+      .on(VKID.OneTapInternalEvents.LOGIN_SUCCESS, function (payload) {
+        statusText.textContent = 'Logging in...';
+        const code = payload.code;
+        const deviceId = payload.device_id;
 
-    // Check if returning from VK login
-    function checkUrlForToken() {
-      if (window.location.hash.includes('access_token')) {
-        const hashParams = new URLSearchParams(window.location.hash.substring(1));
-        const token = hashParams.get('access_token');
-        const userId = hashParams.get('user_id');
-
-        if (token) {
-          localStorage.setItem('vk_token', token);
-          localStorage.setItem('vk_user_id', userId);
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
-      }
-    }
-
-    // Fetch profile data
-    function loadUserData() {
-      const token = localStorage.getItem('vk_token');
-      if (!token) return;
-
-      statusText.textContent = 'Loading profile...';
-      loginBtn.style.display = 'none';
-
-      callVkApi('users.get', {
-        access_token: token,
-        fields: 'photo_200,status'
-      }, function(response) {
-        if (response.error) {
-          statusText.textContent = 'Session expired. Please log in again.';
-          localStorage.removeItem('vk_token');
-          loginBtn.style.display = 'block';
-          return;
-        }
-
-        const user = response.response[0];
-        title.textContent = `${user.first_name} ${user.last_name}`;
-        statusText.textContent = user.status || 'Connected to VK!';
-        avatar.src = user.photo_200;
-        avatar.style.display = 'block';
-        logoutBtn.style.display = 'block';
+        // Exchange authorization code for user data
+        VKID.Auth.exchangeCode(code, deviceId)
+          .then((data) => {
+            return VKID.Auth.userInfo(data.access_token);
+          })
+          .then((res) => {
+            const user = res.user || res;
+            localStorage.setItem('vdia_user', JSON.stringify(user));
+            showProfile(user);
+          })
+          .catch((err) => {
+            console.error('Auth error:', err);
+            statusText.textContent = 'Login succeeded, but failed to load profile.';
+          });
       });
     }
 
-    // Login redirect
-    loginBtn.addEventListener('click', () => {
-      const redirectUri = encodeURIComponent(window.location.href.split('#')[0]);
-      const authUrl = `https://oauth.vk.com/authorize?client_id=${VK_APP_ID}&display=page&redirect_uri=${redirectUri}&response_type=token&v=5.131`;
-      window.location.href = authUrl;
-    });
+    // Display user profile card
+    function showProfile(user) {
+      title.textContent = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'VDia';
+      statusText.textContent = 'Connected to VK!';
+      if (user.avatar) {
+        avatar.src = user.avatar;
+        avatar.style.display = 'block';
+      }
+      vkContainer.style.display = 'none';
+      logoutBtn.style.display = 'block';
+    }
 
     // Logout
     logoutBtn.addEventListener('click', () => {
-      localStorage.removeItem('vk_token');
-      localStorage.removeItem('vk_user_id');
+      localStorage.removeItem('vdia_user');
       window.location.reload();
     });
 
-    // Initialize
-    checkUrlForToken();
-    loadUserData();
-
-    // Register offline Service Worker
+    // Register Service Worker for offline PWA functionality
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js');
     }
