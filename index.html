@@ -9,7 +9,7 @@
 
   <!-- iOS PWA Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="VDia" />
   <link rel="apple-touch-icon" href="icon.png" />
 
@@ -17,114 +17,379 @@
   <script src="https://unpkg.com/@vkid/sdk@<3.0.0/dist-sdk/umd/index.js"></script>
 
   <style>
+    :root {
+      --vk-bg: #141414;
+      --vk-card: #1f1f22;
+      --vk-card-hover: #29292d;
+      --vk-accent: #2688eb;
+      --vk-accent-active: #1e70c4;
+      --vk-text-primary: #e1e3e6;
+      --vk-text-secondary: #828286;
+      --vk-separator: #2c2d30;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-      background-color: #121212; /* Dark theme to match your new button */
-      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+      background-color: var(--vk-bg);
+      color: var(--vk-text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* ---------------- VIEW 1: AUTH / STATUS SCREEN ---------------- */
+    #authView {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 100vh;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      box-sizing: border-box;
+      min-height: 85vh;
+      padding: 20px;
     }
 
-    .card {
-      background: #1e1e1e;
-      padding: 24px;
+    .login-card {
+      background: var(--vk-card);
+      padding: 28px 20px;
       border-radius: 20px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
       text-align: center;
-      width: 90%;
-      max-width: 360px;
-      box-sizing: border-box;
+      width: 100%;
+      max-width: 350px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
     }
 
-    .avatar {
-      width: 90px;
-      height: 90px;
+    .profile-avatar {
+      width: 96px;
+      height: 96px;
       border-radius: 50%;
       margin: 12px auto;
       display: none;
       object-fit: cover;
-      border: 2px solid #333;
+      border: 3px solid var(--vk-accent);
     }
 
-    #vkContainer {
-      margin-top: 15px;
-      display: flex;
-      justify-content: center;
-      width: 100%;
-    }
-
-    /* Keeps the VK button nicely fitted inside mobile screens */
-    #vkContainer iframe {
-      max-width: 100% !important;
-    }
-
-    .logout-btn {
-      background-color: #2c2c2e;
-      color: #ff453a;
-      margin-top: 15px;
+    .open-home-btn {
+      background-color: var(--vk-accent);
+      color: #fff;
       border: none;
-      padding: 12px 18px;
-      font-size: 15px;
+      padding: 14px 20px;
+      font-size: 16px;
       font-weight: 600;
       border-radius: 12px;
       cursor: pointer;
       width: 100%;
+      margin-top: 18px;
       display: none;
     }
 
-    .logout-btn:active {
-      background-color: #3a3a3c;
+    .open-home-btn:active {
+      background-color: var(--vk-accent-active);
+    }
+
+    .logout-btn {
+      background-color: transparent;
+      color: #e64646;
+      border: none;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 8px;
+      display: none;
+    }
+
+    /* ---------------- VIEW 2: VK HOMEPAGE INTERFACE ---------------- */
+    #homeView {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding-bottom: 70px;
+    }
+
+    /* Top Bar */
+    .vk-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      background: var(--vk-bg);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid var(--vk-separator);
+    }
+
+    .vk-user-snippet {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mini-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      background-color: var(--vk-card);
+    }
+
+    .user-meta h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .user-meta p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--vk-text-secondary);
+    }
+
+    .back-btn {
+      background: var(--vk-card);
+      border: none;
+      color: var(--vk-text-secondary);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* VK Hub Services Grid */
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--vk-text-secondary);
+      letter-spacing: 0.5px;
+      padding: 20px 18px 10px;
+      margin: 0;
+    }
+
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 0 16px;
+    }
+
+    .service-btn {
+      background: var(--vk-card);
+      border: none;
+      border-radius: 16px;
+      padding: 18px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--vk-text-primary);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.1s ease;
+    }
+
+    .service-btn:active {
+      background-color: var(--vk-card-hover);
+    }
+
+    .btn-icon {
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #2b2b30;
+    }
+
+    /* Bottom VK Tab Bar */
+    .vk-tabbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      background: #19191c;
+      border-top: 1px solid var(--vk-separator);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 100;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--vk-text-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      flex: 1;
+      padding: 6px 0;
+    }
+
+    .tab-btn.active {
+      color: var(--vk-accent);
+    }
+
+    .tab-btn span.tab-icon {
+      font-size: 18px;
     }
   </style>
 </head>
 <body>
 
-  <div class="card">
-    <h2 id="title">VDia</h2>
-    <img id="avatar" class="avatar" src="" alt="Profile Photo" />
-    <p id="statusText" style="color: #8e8e93;">Sign in with VK ID</p>
+  <!-- ================= VIEW 1: AUTH / STATUS ================= -->
+  <div id="authView">
+    <div class="login-card">
+      <h2 id="authTitle" style="margin: 0 0 10px;">VDia</h2>
+      <img id="avatar" class="profile-avatar" src="" alt="Profile Photo" />
+      <p id="statusText" style="color: var(--vk-text-secondary); margin: 6px 0 16px;">Sign in with VK ID</p>
 
-    <!-- VK ID OneTap Container -->
-    <div id="vkContainer"></div>
+      <!-- VK ID Widget -->
+      <div id="vkContainer"></div>
 
-    <button id="logoutBtn" class="logout-btn">Log Out</button>
+      <!-- Button leading directly into the VK-style interface -->
+      <button id="openHomeBtn" class="open-home-btn">Open VDia</button>
+      <button id="logoutBtn" class="logout-btn">Log Out</button>
+    </div>
+  </div>
+
+  <!-- ================= VIEW 2: VK-STYLE HOMEPAGE ================= -->
+  <div id="homeView">
+    <!-- Header -->
+    <header class="vk-header">
+      <div class="vk-user-snippet">
+        <img id="headerAvatar" class="mini-avatar" src="" alt="Avatar" />
+        <div class="user-meta">
+          <h3 id="headerUserName">User</h3>
+          <p>Online</p>
+        </div>
+      </div>
+      <button id="authBackBtn" class="back-btn">Account</button>
+    </header>
+
+    <!-- Services / Navigation Buttons -->
+    <h4 class="section-title">Main Services</h4>
+    <div class="services-grid">
+      <button class="service-btn" id="btnFeed">
+        <div class="btn-icon">📰</div>
+        <span>Newsfeed</span>
+      </button>
+
+      <button class="service-btn" id="btnMessages">
+        <div class="btn-icon">💬</div>
+        <span>Messenger</span>
+      </button>
+
+      <button class="service-btn" id="btnFriends">
+        <div class="btn-icon">👥</div>
+        <span>Friends</span>
+      </button>
+
+      <button class="service-btn" id="btnGroups">
+        <div class="btn-icon">🏛️</div>
+        <span>Communities</span>
+      </button>
+
+      <button class="service-btn" id="btnMusic">
+        <div class="btn-icon">🎵</div>
+        <span>Music</span>
+      </button>
+
+      <button class="service-btn" id="btnVideo">
+        <div class="btn-icon">📹</div>
+        <span>Videos</span>
+      </button>
+
+      <button class="service-btn" id="btnPhotos">
+        <div class="btn-icon">🖼️</div>
+        <span>Photos</span>
+      </button>
+
+      <button class="service-btn" id="btnSettings">
+        <div class="btn-icon">⚙️</div>
+        <span>Settings</span>
+      </button>
+    </div>
+
+    <!-- VK Mobile Bottom Navigation Bar -->
+    <nav class="vk-tabbar">
+      <button class="tab-btn active" id="tabFeed">
+        <span class="tab-icon">📰</span>
+        <span>Feed</span>
+      </button>
+      <button class="tab-btn" id="tabServices">
+        <span class="tab-icon">🗂️</span>
+        <span>Services</span>
+      </button>
+      <button class="tab-btn" id="tabMessages">
+        <span class="tab-icon">💬</span>
+        <span>Messages</span>
+      </button>
+      <button class="tab-btn" id="tabClips">
+        <span class="tab-icon">🎬</span>
+        <span>Clips</span>
+      </button>
+      <button class="tab-btn" id="tabProfile">
+        <span class="tab-icon">👤</span>
+        <span>Profile</span>
+      </button>
+    </nav>
   </div>
 
   <script>
-    const title = document.getElementById('title');
+    const authView = document.getElementById('authView');
+    const homeView = document.getElementById('homeView');
+
+    const authTitle = document.getElementById('authTitle');
     const statusText = document.getElementById('statusText');
     const avatar = document.getElementById('avatar');
-    const vkContainer = document.getElementById('vkContainer');
-    const logoutBtn = document.getElementById('logoutBtn');
+    const headerAvatar = document.getElementById('headerAvatar');
+    const headerUserName = document.getElementById('headerUserName');
 
-    // 1. Check if user already logged in previously
+    const vkContainer = document.getElementById('vkContainer');
+    const openHomeBtn = document.getElementById('openHomeBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const authBackBtn = document.getElementById('authBackBtn');
+
+    // 1. Check existing session
     const savedUser = localStorage.getItem('vdia_user');
     if (savedUser) {
-      showProfile(JSON.parse(savedUser));
+      showConnectedProfile(JSON.parse(savedUser));
     } else if ('VKIDSDK' in window) {
-      // 2. Initialize VK ID with your new App ID
+      // 2. Initialize VK ID
       const VKID = window.VKIDSDK;
 
       VKID.Config.init({
         app: 54980656,
-        redirectUrl: window.location.origin,
+        redirectUrl: 'https://7usr-0mail-vdia-v2.vercel.app',
         responseMode: VKID.ConfigResponseMode.Callback,
         source: VKID.ConfigSource.LOWCODE,
         scope: '',
       });
 
       const oneTap = new VKID.OneTap();
-
-      // Calculate width so it looks great on any iPhone screen size
       const buttonWidth = Math.min(window.innerWidth - 80, 535);
 
-      // 3. Render with your dark secondary skin
       oneTap.render({
         container: vkContainer,
         scheme: 'dark',
@@ -145,15 +410,12 @@
         const code = payload.code;
         const deviceId = payload.device_id;
 
-        // Exchange authorization code for token and profile
         VKID.Auth.exchangeCode(code, deviceId)
-          .then((data) => {
-            return VKID.Auth.userInfo(data.access_token);
-          })
+          .then((data) => VKID.Auth.userInfo(data.access_token))
           .then((res) => {
             const user = res.user || res;
             localStorage.setItem('vdia_user', JSON.stringify(user));
-            showProfile(user);
+            showConnectedProfile(user);
           })
           .catch((err) => {
             console.error('Auth error:', err);
@@ -162,26 +424,46 @@
       });
     }
 
-    // Helper to display user data
-    function showProfile(user) {
-      title.textContent = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'VDia';
+    // Helper: Update UI when logged in
+    function showConnectedProfile(user) {
+      const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'VDia User';
+      authTitle.textContent = fullName;
       statusText.textContent = 'Connected to VK!';
-      statusText.style.color = '#30d158'; // iOS Green
+      statusText.style.color = '#30d158';
+
       if (user.avatar) {
         avatar.src = user.avatar;
         avatar.style.display = 'block';
+        headerAvatar.src = user.avatar;
       }
+
+      headerUserName.textContent = fullName;
+
+      // Reveal buttons
       vkContainer.style.display = 'none';
+      openHomeBtn.style.display = 'block';
       logoutBtn.style.display = 'block';
     }
 
-    // Logout
+    // View Transitions
+    openHomeBtn.addEventListener('click', () => {
+      authView.style.display = 'none';
+      homeView.style.display = 'flex';
+      window.scrollTo(0, 0);
+    });
+
+    authBackBtn.addEventListener('click', () => {
+      homeView.style.display = 'none';
+      authView.style.display = 'flex';
+    });
+
+    // Log Out
     logoutBtn.addEventListener('click', () => {
       localStorage.removeItem('vdia_user');
       window.location.reload();
     });
 
-    // Register offline Service Worker
+    // Service Worker for offline PWA
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js');
     }
