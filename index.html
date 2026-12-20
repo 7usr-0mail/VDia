@@ -20,8 +20,8 @@
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-      background-color: #edeef0;
-      color: #000;
+      background-color: #121212; /* Dark theme to match your new button */
+      color: #ffffff;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -32,42 +32,54 @@
     }
 
     .card {
-      background: white;
+      background: #1e1e1e;
       padding: 24px;
-      border-radius: 16px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
       text-align: center;
-      width: 85%;
-      max-width: 340px;
+      width: 90%;
+      max-width: 360px;
+      box-sizing: border-box;
     }
 
     .avatar {
       width: 90px;
       height: 90px;
       border-radius: 50%;
-      margin: 10px auto;
+      margin: 12px auto;
       display: none;
       object-fit: cover;
+      border: 2px solid #333;
     }
 
     #vkContainer {
       margin-top: 15px;
       display: flex;
       justify-content: center;
+      width: 100%;
+    }
+
+    /* Keeps the VK button nicely fitted inside mobile screens */
+    #vkContainer iframe {
+      max-width: 100% !important;
     }
 
     .logout-btn {
-      background-color: #e5ebf1;
-      color: #55677d;
+      background-color: #2c2c2e;
+      color: #ff453a;
       margin-top: 15px;
       border: none;
-      padding: 10px 18px;
-      font-size: 14px;
+      padding: 12px 18px;
+      font-size: 15px;
       font-weight: 600;
-      border-radius: 10px;
+      border-radius: 12px;
       cursor: pointer;
       width: 100%;
       display: none;
+    }
+
+    .logout-btn:active {
+      background-color: #3a3a3c;
     }
   </style>
 </head>
@@ -76,9 +88,9 @@
   <div class="card">
     <h2 id="title">VDia</h2>
     <img id="avatar" class="avatar" src="" alt="Profile Photo" />
-    <p id="statusText">Sign in with VK ID</p>
+    <p id="statusText" style="color: #8e8e93;">Sign in with VK ID</p>
 
-    <!-- Official VK ID OneTap Button -->
+    <!-- VK ID OneTap Container -->
     <div id="vkContainer"></div>
 
     <button id="logoutBtn" class="logout-btn">Log Out</button>
@@ -91,17 +103,17 @@
     const vkContainer = document.getElementById('vkContainer');
     const logoutBtn = document.getElementById('logoutBtn');
 
-    // 1. Check if user is already logged in
+    // 1. Check if user already logged in previously
     const savedUser = localStorage.getItem('vdia_user');
     if (savedUser) {
       showProfile(JSON.parse(savedUser));
     } else if ('VKIDSDK' in window) {
-      // 2. Initialize VK ID with your new app
+      // 2. Initialize VK ID with your new App ID
       const VKID = window.VKIDSDK;
 
       VKID.Config.init({
-        app: 54980647,
-        redirectUrl: 'https://7usr-0mail-vdia-v2.vercel.app/',
+        app: 54980656,
+        redirectUrl: 'https://7usr-0mail-vdia-v2.vercel.app',
         responseMode: VKID.ConfigResponseMode.Callback,
         source: VKID.ConfigSource.LOWCODE,
         scope: '',
@@ -109,10 +121,20 @@
 
       const oneTap = new VKID.OneTap();
 
-      // 3. Render the official button
+      // Calculate width so it looks great on any iPhone screen size
+      const buttonWidth = Math.min(window.innerWidth - 80, 535);
+
+      // 3. Render with your dark secondary skin
       oneTap.render({
         container: vkContainer,
-        showAlternativeLogin: true
+        scheme: 'dark',
+        showAlternativeLogin: true,
+        skin: 'secondary',
+        styles: {
+          borderRadius: 19,
+          width: buttonWidth,
+          height: 54
+        }
       })
       .on(VKID.WidgetEvents.ERROR, (err) => {
         console.error('VK Error:', err);
@@ -123,7 +145,7 @@
         const code = payload.code;
         const deviceId = payload.device_id;
 
-        // Exchange authorization code for user data
+        // Exchange authorization code for token and profile
         VKID.Auth.exchangeCode(code, deviceId)
           .then((data) => {
             return VKID.Auth.userInfo(data.access_token);
@@ -140,10 +162,11 @@
       });
     }
 
-    // Display user profile card
+    // Helper to display user data
     function showProfile(user) {
       title.textContent = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'VDia';
       statusText.textContent = 'Connected to VK!';
+      statusText.style.color = '#30d158'; // iOS Green
       if (user.avatar) {
         avatar.src = user.avatar;
         avatar.style.display = 'block';
@@ -158,7 +181,7 @@
       window.location.reload();
     });
 
-    // Register Service Worker for offline PWA functionality
+    // Register offline Service Worker
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js');
     }
